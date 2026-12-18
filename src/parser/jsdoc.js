@@ -109,30 +109,12 @@ function toJSDoc(raw, startLine, endLine) {
 }
 
 /**
- * Find the line of the first code token starting at or after an offset
- * @param {Array} tokens - Tokens sorted by position
- * @param {number} offset - Character offset
- * @returns {number|null} Line number, or null when no token follows
- */
-function nextTokenLine(tokens, offset) {
-  let lo = 0;
-  let hi = tokens.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (tokens[mid].range[0] < offset) lo = mid + 1;
-    else hi = mid;
-  }
-  return tokens[lo] ? tokens[lo].loc.start.line : null;
-}
-
-/**
  * Collect JSDoc blocks from a parsed AST
  * @param {Object} ast - AST produced by parseSource
  * @returns {Array} Parsed JSDoc objects, each with the line of the code that follows it
  */
 function collectJSDoc(ast) {
   const comments = [];
-  const tokens = ast.tokens || [];
 
   for (const comment of ast.comments || []) {
     if (comment.type !== 'Block' || !comment.value.startsWith('*')) continue;
@@ -142,7 +124,7 @@ function collectJSDoc(ast) {
       comment.loc.end.line,
     );
     if (jsdoc) {
-      jsdoc.nextLine = nextTokenLine(tokens, comment.range[1]);
+      jsdoc.nextLine = comment.nextLine;
       comments.push(jsdoc);
     }
   }

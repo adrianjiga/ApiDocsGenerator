@@ -1,24 +1,16 @@
-import { parse as tsParse } from '@typescript-eslint/typescript-estree';
+import { parseWithOxc } from './oxc.js';
 
 const FUNCTION_TYPES = ['FunctionExpression', 'ArrowFunctionExpression'];
 
 /**
- * Parse source code into an AST with comments and tokens attached
+ * Parse source code into an AST with comments attached
  * @param {string} sourceCode - JavaScript/TypeScript source code
- * @param {string} [filePath] - Source path, used to pick JSX/TypeScript mode from the extension
+ * @param {string} [filePath] - Source path, used to pick the language variant from the extension
  * @returns {Object|null} AST, or null when the source cannot be parsed
  */
 function parseSource(sourceCode, filePath) {
   try {
-    return tsParse(sourceCode, {
-      loc: true,
-      range: true,
-      jsx: true,
-      allowInvalidAST: true,
-      comment: true,
-      tokens: true,
-      ...(filePath && { filePath }),
-    });
+    return parseWithOxc(sourceCode, filePath);
   } catch (err) {
     console.warn(
       `Warning: Failed to parse ${filePath || 'source code'}: ${err.message}`,
@@ -71,17 +63,11 @@ function staticString(node) {
   return undefined;
 }
 
-const SKIPPED_AST_KEYS = new Set([
-  'parent',
-  'loc',
-  'range',
-  'tokens',
-  'comments',
-]);
+const SKIPPED_AST_KEYS = new Set(['parent', 'loc', 'range', 'comments']);
 
 /**
  * Visit every syntax node of an AST depth-first, skipping parent links and
- * the program's token and comment lists
+ * the program's comment list
  * @param {Object} root - AST root
  * @param {Function} visit - Called with each node
  * @returns {void}
