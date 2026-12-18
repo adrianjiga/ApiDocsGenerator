@@ -62,7 +62,7 @@
   ],
   "dependencies": {
     "@typescript-eslint/typescript-estree": "^8.73.0",
-    "commander": "^14.0.2",
+    "commander": "^15.1.0",
     "comment-parser": "^1.4.5",
     "js-yaml": "^4.3.2",
     "typescript": "~6.0.3"
