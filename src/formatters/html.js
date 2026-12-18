@@ -118,6 +118,154 @@ function sectionIds(fileSections, labels) {
 }
 
 /**
+ * Call signature of a function, e.g. `add(a, b)`
+ * @param {Object} fn - Parsed function
+ * @returns {string} HTML fragment
+ */
+function signature(fn) {
+  return `${escapeHtml(fn.name)}(${fn.params.map((p) => escapeHtml(p)).join(', ')})`;
+}
+
+/**
+ * Documentation block of one function
+ * @param {Object} fn - Parsed function
+ * @returns {string} HTML fragment
+ */
+function functionItem(fn) {
+  const extras = describeExtras(fn);
+  let html = `
+        <div class="item">
+          <h4>${signature(fn)}</h4>
+          <div class="meta">📍 Line ${fn.line}</div>`;
+
+  html += deprecatedNotice(extras);
+  html += `<div class="description">${escapeHtml(fn.jsdoc ? fn.jsdoc.description : fn.description)}</div>`;
+
+  const params = describeParams(fn);
+  if (params.length > 0) {
+    html += `<div class="params">
+                <h5>📥 Parameters</h5>`;
+    for (const param of params) {
+      html += `<div class="param-item"><span class="param-name">${escapeHtml(param.name)}</span> ${paramMeta(param)}${param.description ? ` — ${escapeHtml(param.description)}` : ''}</div>`;
+    }
+    html += `</div>`;
+  }
+
+  const returns = describeReturns(fn);
+  if (returns.length > 0) {
+    html += `<div class="returns">
+                <h5>📤 Returns</h5>`;
+    for (const ret of returns) {
+      html += `<div class="param-item"><code>${escapeHtml(ret.type || 'any')}</code>${ret.description ? ` — ${escapeHtml(ret.description)}` : ''}</div>`;
+    }
+    html += `</div>`;
+  }
+
+  html += throwsAndSee(extras);
+  html +=
+    examplesSection(extras) ||
+    `
+          <h5 style="margin-top: 15px;">💡 Usage Example</h5>
+          <div class="code-block">${signature(fn)};</div>`;
+  html += `
+        </div>`;
+  return html;
+}
+
+/**
+ * Documentation block of one route
+ * @param {Object} route - Parsed route
+ * @param {Object} config - Configuration; reads serverUrl
+ * @returns {string} HTML fragment
+ */
+function routeItem(route, config) {
+  const extras = describeExtras(route);
+  let html = `
+        <div class="item">
+          <h4><span class="method-badge">${escapeHtml(route.method)}</span> ${escapeHtml(route.path)}</h4>
+          <div class="meta">📍 Line ${route.line}</div>`;
+
+  html += deprecatedNotice(extras);
+
+  if (route.jsdoc?.description) {
+    html += `<div class="description">${escapeHtml(route.jsdoc.description)}</div>`;
+  }
+
+  if (route.params.length > 0) {
+    html += `<div class="params">
+            <h5>📥 Route Parameters</h5>
+            <div class="param-item">${route.params.map((p) => escapeHtml(p)).join(', ')}</div>
+          </div>`;
+  }
+
+  html += throwsAndSee(extras);
+  html +=
+    examplesSection(extras) ||
+    `
+          <h5 style="margin-top: 15px;">💡 Example Request</h5>
+          <div class="code-block">${escapeHtml(curlCommand(route.method, `${config.serverUrl || 'http://localhost:3000'}${route.path}`))}</div>`;
+  html += `
+        </div>`;
+  return html;
+}
+
+/**
+ * Section of the page for one file: its functions, then its routes
+ * @param {Object} file - Parsed file metadata
+ * @param {string} label - Display label of the file
+ * @param {string} id - HTML id of the section
+ * @param {Object} config - Configuration; reads serverUrl
+ * @returns {string} HTML fragment
+ */
+function fileSection(file, label, id, config) {
+  let html = `
+    <div class="file-section" id="${id}">
+      <h2>${escapeHtml(label)}</h2>
+      <div class="file-path">📁 ${escapeHtml(file.relativePath ?? file.fileName)}</div>`;
+
+  if (file.functions.length > 0) {
+    html += `<div class="subsection">
+        <h3>Functions</h3>`;
+    for (const fn of file.functions) html += functionItem(fn);
+    html += `</div>`;
+  }
+
+  if (file.routes.length > 0) {
+    html += `<div class="subsection">
+        <h3>API Routes</h3>`;
+    for (const route of file.routes) html += routeItem(route, config);
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+/**
+ * Table of contents linking to each file section
+ * @param {Array} fileSections - Files that get a section in the page
+ * @param {Map<string,string>} labels - Display label per file path
+ * @param {Map<string,string>} ids - Section id per file path
+ * @returns {string} HTML fragment, empty when there are no sections
+ */
+function tableOfContents(fileSections, labels, ids) {
+  if (fileSections.length === 0) return '';
+  let html = `
+    <nav aria-label="Table of Contents">
+      <h2>📖 Table of Contents</h2>
+      <ul>`;
+
+  for (const file of fileSections) {
+    html += `<li><a href="#${ids.get(file.file)}">${escapeHtml(labels.get(file.file))}</a></li>`;
+  }
+
+  html += `
+      </ul>
+    </nav>`;
+  return html;
+}
+
+/**
  * Generate HTML documentation
  * @param {Array} apiData - Array of parsed API metadata
  * @param {Object} [config] - Configuration; reads apiTitle and serverUrl
@@ -146,126 +294,20 @@ ${HTML_CSS}
       <p>Auto-generated documentation • ${timestamp}</p>
     </header>`;
 
-  // Table of contents
   const fileSections = apiData.filter(
     (f) => f.functions.length > 0 || f.routes.length > 0,
   );
-
   const ids = sectionIds(fileSections, labels);
 
-  if (fileSections.length > 0) {
-    html += `
-    <nav aria-label="Table of Contents">
-      <h2>📖 Table of Contents</h2>
-      <ul>`;
-
-    fileSections.forEach((file) => {
-      const label = labels.get(file.file);
-      html += `<li><a href="#${ids.get(file.file)}">${escapeHtml(label)}</a></li>`;
-    });
-
-    html += `
-      </ul>
-    </nav>`;
+  html += tableOfContents(fileSections, labels, ids);
+  for (const file of fileSections) {
+    html += fileSection(
+      file,
+      labels.get(file.file),
+      ids.get(file.file),
+      config,
+    );
   }
-
-  // Detailed documentation
-  fileSections.forEach((file) => {
-    const label = labels.get(file.file);
-    html += `
-    <div class="file-section" id="${ids.get(file.file)}">
-      <h2>${escapeHtml(label)}</h2>
-      <div class="file-path">📁 ${escapeHtml(file.relativePath ?? file.fileName)}</div>`;
-
-    // Functions
-    if (file.functions.length > 0) {
-      html += `<div class="subsection">
-        <h3>Functions</h3>`;
-
-      file.functions.forEach((fn) => {
-        html += `
-        <div class="item">
-          <h4>${escapeHtml(fn.name)}(${fn.params.map((p) => escapeHtml(p)).join(', ')})</h4>
-          <div class="meta">📍 Line ${fn.line}</div>`;
-
-        const extras = describeExtras(fn);
-        html += deprecatedNotice(extras);
-
-        html += `<div class="description">${escapeHtml(fn.jsdoc ? fn.jsdoc.description : fn.description)}</div>`;
-
-        const params = describeParams(fn);
-        if (params.length > 0) {
-          html += `<div class="params">
-                <h5>📥 Parameters</h5>`;
-          params.forEach((param) => {
-            html += `<div class="param-item"><span class="param-name">${escapeHtml(param.name)}</span> ${paramMeta(param)}${param.description ? ` — ${escapeHtml(param.description)}` : ''}</div>`;
-          });
-          html += `</div>`;
-        }
-
-        const returns = describeReturns(fn);
-        if (returns.length > 0) {
-          html += `<div class="returns">
-                <h5>📤 Returns</h5>`;
-          returns.forEach((ret) => {
-            html += `<div class="param-item"><code>${escapeHtml(ret.type || 'any')}</code>${ret.description ? ` — ${escapeHtml(ret.description)}` : ''}</div>`;
-          });
-          html += `</div>`;
-        }
-
-        html += throwsAndSee(extras);
-        html +=
-          examplesSection(extras) ||
-          `
-          <h5 style="margin-top: 15px;">💡 Usage Example</h5>
-          <div class="code-block">${escapeHtml(fn.name)}(${fn.params.map((p) => escapeHtml(p)).join(', ')});</div>`;
-        html += `
-        </div>`;
-      });
-
-      html += `</div>`;
-    }
-
-    // Routes
-    if (file.routes.length > 0) {
-      html += `<div class="subsection">
-        <h3>API Routes</h3>`;
-
-      file.routes.forEach((route) => {
-        html += `
-        <div class="item">
-          <h4><span class="method-badge">${escapeHtml(route.method)}</span> ${escapeHtml(route.path)}</h4>
-          <div class="meta">📍 Line ${route.line}</div>`;
-
-        const extras = describeExtras(route);
-        html += deprecatedNotice(extras);
-
-        if (route.jsdoc?.description) {
-          html += `<div class="description">${escapeHtml(route.jsdoc.description)}</div>`;
-        }
-
-        if (route.params.length > 0) {
-          html += `<div class="params">
-            <h5>📥 Route Parameters</h5>
-            <div class="param-item">${route.params.map((p) => escapeHtml(p)).join(', ')}</div>
-          </div>`;
-        }
-
-        html += throwsAndSee(extras);
-        html +=
-          examplesSection(extras) ||
-          `
-          <h5 style="margin-top: 15px;">💡 Example Request</h5>
-          <div class="code-block">${escapeHtml(curlCommand(route.method, `${config.serverUrl || 'http://localhost:3000'}${route.path}`))}</div>`;
-        html += `
-        </div>`;
-      });
-
-      html += `</div>`;
-    }
-
-    html += `</div>`;
-  });
 
   html += `
     <footer>
