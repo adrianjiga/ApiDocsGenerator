@@ -1,27 +1,22 @@
-import { parse as tsParse } from '@typescript-eslint/typescript-estree';
+import { stripControlChars } from '../utils.js';
+import { parseWithOxc } from './oxc.js';
 
 const FUNCTION_TYPES = ['FunctionExpression', 'ArrowFunctionExpression'];
 
 /**
- * Parse source code into an AST with comments and tokens attached
+ * Parse source code into an AST with comments attached
  * @param {string} sourceCode - JavaScript/TypeScript source code
- * @param {string} [filePath] - Source path, used to pick JSX/TypeScript mode from the extension
+ * @param {string} [filePath] - Source path, used to pick the language variant from the extension
  * @returns {Object|null} AST, or null when the source cannot be parsed
  */
 function parseSource(sourceCode, filePath) {
   try {
-    return tsParse(sourceCode, {
-      loc: true,
-      range: true,
-      jsx: true,
-      allowInvalidAST: true,
-      comment: true,
-      tokens: true,
-      ...(filePath && { filePath }),
-    });
+    return parseWithOxc(sourceCode, filePath);
   } catch (err) {
     console.warn(
-      `Warning: Failed to parse ${filePath || 'source code'}: ${err.message}`,
+      stripControlChars(
+        `Warning: Failed to parse ${filePath || 'source code'}: ${err.message}`,
+      ),
     );
     return null;
   }
@@ -71,33 +66,38 @@ function staticString(node) {
   return undefined;
 }
 
-const SKIPPED_AST_KEYS = new Set([
-  'parent',
-  'loc',
-  'range',
-  'tokens',
-  'comments',
-]);
+const SKIPPED_AST_KEYS = new Set(['parent', 'loc', 'range', 'comments']);
 
 /**
  * Visit every syntax node of an AST depth-first, skipping parent links and
- * the program's token and comment lists
+ * the program's comment list
  * @param {Object} root - AST root
  * @param {Function} visit - Called with each node
  * @returns {void}
  */
 function traverse(root, visit) {
-  const walk = (node) => {
-    if (!node || typeof node !== 'object') return;
+  const pending = [root];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) {
+        if (node[i] && typeof node[i] === 'object') pending.push(node[i]);
+      }
+      continue;
+    }
     if (typeof node.type === 'string') visit(node);
+    const first = pending.length;
     for (const key in node) {
       if (SKIPPED_AST_KEYS.has(key)) continue;
       const child = node[key];
-      if (Array.isArray(child)) child.forEach(walk);
-      else if (child && typeof child === 'object') walk(child);
+      if (child && typeof child === 'object') pending.push(child);
     }
-  };
-  walk(root);
+    for (let lo = first, hi = pending.length - 1; lo < hi; lo++, hi--) {
+      const swapped = pending[lo];
+      pending[lo] = pending[hi];
+      pending[hi] = swapped;
+    }
+  }
 }
 
 export {

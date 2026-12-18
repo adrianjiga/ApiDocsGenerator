@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DEFAULT_EXCLUDE_PATTERN } from '../utils.js';
+import { DEFAULT_EXCLUDE_PATTERN, stripControlChars } from '../utils.js';
 
 const JS_TS_FILE_REGEX = /\.(js|jsx|ts|tsx|mjs|cjs|mts|cts)$/;
 
@@ -79,7 +79,11 @@ async function _scanDirectoryImpl(dir, excludeRegex, rootDir) {
       files.push(...subFiles);
     }
   } catch (err) {
-    console.warn(`Warning: Could not read directory ${dir}: ${err.message}`);
+    console.warn(
+      stripControlChars(
+        `Warning: Could not read directory ${dir}: ${err.message}`,
+      ),
+    );
   }
 
   return files;

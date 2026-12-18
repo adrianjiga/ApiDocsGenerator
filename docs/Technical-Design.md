@@ -66,18 +66,58 @@ separators.
 
 ## Parsing
 
-Each file is parsed once with `@typescript-eslint/typescript-estree`
-(`parseSource`), with `loc`, `range`, `comment` and `tokens` enabled and
-`allowInvalidAST: true`.
+Each file is parsed once with `oxc-parser` (`parseSource`, which calls
+`parseWithOxc` in `src/parser/oxc.js`). The parser returns a TS-ESTree AST whose
+nodes carry `range` offsets, plus a list of comments. `parseWithOxc` adds what
+the rest of the parser reads and `oxc-parser` does not provide:
 
-The file path is passed as `filePath`, which lets TypeScript pick the language
-variant from the extension: `.ts`, `.mts` and `.cts` parse without JSX, so
-angle-bracket casts such as `<T>value` work, while `.js`, `.jsx` and `.tsx`
-allow JSX. The `jsx: true` option only applies when no file path is given, as
-in the string-based library functions `parseJSDoc` and `extractFunctions`.
+- `loc` on every node, with lines derived from the offsets (`\n`, `\r\n`, a
+  lone `\r`, U+2028 and U+2029 each end a line);
+- `range`, `loc` and `nextLine` on every comment, where `nextLine` is the line
+  of the first code after the comment, skipping whitespace and other comments.
 
-If parsing throws (a syntax error), `parseFile` logs
-`Warning: Failed to parse <file>: ...` and the file yields no items.
+The language variant comes from the file extension: `.ts`, `.mts` and `.cts`
+parse without JSX, so angle-bracket casts such as `<T>value` work;
+`.d.ts`, `.d.mts` and `.d.cts` files parse as declarations; everything else, including `.js`, parses
+as TSX, which also accepts plain JavaScript, JSX and type annotations. Source
+given without a file path, as in the library functions `parseJSDoc` and
+`extractFunctions`, parses as TSX too. When TSX parsing reports errors and
+parsing the same text without JSX does not, the result without JSX is used.
+
+`oxc-parser` reports errors in a list and recovers from many of them, such as a
+`return` outside a function or a duplicate declaration; those files still yield
+items. A parse counts as failed when there are errors and the parser stopped
+before the end of the source, that is, when code is left after the last
+statement it produced. Such a partial program is never used. `parseFile` then
+logs `Warning: Failed to parse <file>: ...` and the file yields no items.
+
+Two characters that TypeScript treats as whitespace and `oxc-parser` rejects,
+U+200B (zero-width space) and U+0085 (next line), are replaced by a space when
+a parse fails, and the parse is tried again. Offsets do not move. Source that
+is not a string, such as a `Buffer`, is converted with `String()`.
+
+### Depth limits
+
+`oxc-parser` is native code that recurses on its own stack. Source nested
+deeply enough overflows that stack and ends the process with `SIGSEGV`, which
+JavaScript cannot catch. `nestingProblem` (`src/parser/nesting.js`) therefore
+scans the text before any parse and refuses a file that exceeds one of these
+limits, counted per bracket level:
+
+| Shape                                                                                                                       | Limit |
+| --------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Nested brackets `(`, `[`, `{`, including `${` in templates                                                                  | 200   |
+| Chained `else` branches                                                                                                     | 300   |
+| Nested conditionals, arrow functions, type arguments, or prefix keywords such as `new`, `await` and `if`, in one expression | 400   |
+| Operator characters and bracket pairs in one expression                                                                     | 4000  |
+
+The scan is lexical. It skips strings, comments, template text and regular
+expressions, and it ends an expression at `;`, at `,`, at a `}` followed by a
+new statement, and at a line break where neither side continues an expression.
+After a successful parse, `addLocations` also refuses a syntax tree deeper than
+3000 levels, so the recursive helpers that read the tree cannot overflow the
+JavaScript stack. Either refusal is reported as
+`Failed to parse <file>: nested too deeply ...`.
 
 ### JSDoc extraction
 
@@ -90,9 +130,9 @@ description`, so for tags that take no name (`@returns`, `@return`, `@throws`,
 `@yields`) `normalizeNamelessTag` moves the word it took as a name back to the
 start of the description.
 
-For each block, `nextTokenLine` binary-searches the token list for the first
-token after the comment and records its line as `nextLine`. This is what JSDoc
-matching keys on.
+Each block takes its `nextLine` from the comment `parseWithOxc` produced: the
+line of the first code after the comment, skipping whitespace and other
+comments, or `null` when nothing follows. This is what JSDoc matching keys on.
 
 The exported `parseJSDoc(sourceCode)` falls back to a regex scan when the source
 fails to parse, so it still returns comments for fragments. `parseFile` does not
@@ -102,7 +142,7 @@ to.
 ## Detection
 
 `collectItems` walks the AST once (`traverse`), skipping `parent`, `loc`,
-`range`, `tokens` and `comments`, and turns these nodes into items.
+`range` and `comments`, and turns these nodes into items.
 
 ### Functions
 
