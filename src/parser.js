@@ -4,7 +4,7 @@ import { parseSource } from './parser/ast.js';
 import { collectItems } from './parser/items.js';
 import { collectJSDoc, matchJSDocToItems } from './parser/jsdoc.js';
 import { scanDirectory } from './parser/scan.js';
-import { DEFAULT_EXCLUDE_PATTERN } from './utils.js';
+import { DEFAULT_EXCLUDE_PATTERN, stripControlChars } from './utils.js';
 
 /**
  * Escape a string so it matches literally inside a regular expression
@@ -29,7 +29,9 @@ async function parseFile(filePath, config = {}) {
   const stat = await fs.stat(filePath);
   if (stat.size > MAX_FILE_SIZE_BYTES) {
     console.warn(
-      `Warning: Skipping ${filePath} (${(stat.size / 1024).toFixed(0)} KB) — exceeds 1 MB limit. To skip it without this warning, add ${escapeRegex(path.basename(filePath))} to excludePattern.`,
+      stripControlChars(
+        `Warning: Skipping ${filePath} (${(stat.size / 1024).toFixed(0)} KB) — exceeds 1 MB limit. To skip it without this warning, add ${escapeRegex(path.basename(filePath))} to excludePattern.`,
+      ),
     );
     return null;
   }
@@ -119,7 +121,9 @@ async function parseDirectory(dir, config = {}) {
         }
         results[slot] = api;
       } catch (err) {
-        console.warn(`Error parsing ${file}: ${err.message}`);
+        console.warn(
+          stripControlChars(`Error parsing ${file}: ${err.message}`),
+        );
         results[slot] = null;
       }
     }
