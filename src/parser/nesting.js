@@ -35,6 +35,44 @@ const PREFIX_KEYWORDS = new Set([
   'with',
 ]);
 
+const LINE_BREAK = /[\n\r\u2028\u2029]/g;
+const UNICODE_SPACE = /[\s\u200B\u0085]/;
+
+/**
+ * Whether a character ends a line
+ * @param {string} [ch] - One character
+ * @returns {boolean} True for a line feed, carriage return or Unicode line separator
+ */
+function isLineBreak(ch) {
+  return ch === '\n' || ch === '\r' || ch === '\u2028' || ch === '\u2029';
+}
+
+/**
+ * Whether a character is whitespace within a line, including the Unicode
+ * spaces and the two characters only TypeScript treats as whitespace
+ * @param {string} [ch] - One character
+ * @returns {boolean} True for whitespace that does not end a line
+ */
+function isSpace(ch) {
+  if (ch === ' ' || ch === '\t') return true;
+  if (ch === undefined || ch.charCodeAt(0) < 128) {
+    return ch === '\v' || ch === '\f';
+  }
+  return !isLineBreak(ch) && UNICODE_SPACE.test(ch);
+}
+
+/**
+ * Offset of the next line break at or after an offset
+ * @param {string} source - Source code
+ * @param {number} from - Offset to start at
+ * @returns {number} Offset of the line break, or the source length
+ */
+function lineEnd(source, from) {
+  LINE_BREAK.lastIndex = from;
+  const match = LINE_BREAK.exec(source);
+  return match ? match.index : source.length;
+}
+
 /**
  * Whether a character can be part of an identifier, keyword or number.
  * Every non-ASCII character counts, which is close enough for this scan.
@@ -50,7 +88,7 @@ function isWordChar(ch) {
     (code >= 48 && code <= 57) ||
     code === 95 ||
     code === 36 ||
-    code > 127
+    (code > 127 && !isLineBreak(ch) && !isSpace(ch))
   );
 }
 
@@ -74,11 +112,10 @@ function skipTrivia(source, from) {
   let i = from;
   while (i < source.length) {
     const ch = source[i];
-    if (ch === ' ' || ch === '\n' || ch === '\t' || ch === '\r') {
+    if (isSpace(ch) || isLineBreak(ch)) {
       i++;
     } else if (ch === '/' && source[i + 1] === '/') {
-      const end = source.indexOf('\n', i);
-      i = end === -1 ? source.length : end;
+      i = lineEnd(source, i);
     } else if (ch === '/' && source[i + 1] === '*') {
       const end = source.indexOf('*/', i + 2);
       i = end === -1 ? source.length : end + 2;
@@ -103,7 +140,7 @@ function skipString(source, start) {
     const ch = source[i];
     if (ch === '\\') i += 2;
     else if (ch === quote) return i + 1;
-    else if (ch === '\n') return i;
+    else if (ch === '\n' || ch === '\r') return i;
     else i++;
   }
   return source.length;
@@ -121,7 +158,7 @@ function skipRegex(source, start) {
   let i = start + 1;
   while (i < source.length) {
     const ch = source[i];
-    if (ch === '\n') break;
+    if (isLineBreak(ch)) break;
     if (ch === '\\') {
       i += 2;
       continue;
@@ -215,9 +252,9 @@ function nestingProblem(source) {
   while (i < source.length) {
     const ch = source[i];
 
-    if (ch === ' ' || ch === '\t' || ch === '\r') {
+    if (isSpace(ch)) {
       i++;
-    } else if (ch === '\n') {
+    } else if (isLineBreak(ch)) {
       const next = source[skipTrivia(source, i + 1)];
       const continues =
         previous === '' ||
@@ -228,8 +265,7 @@ function nestingProblem(source) {
       if (!continues) endExpression();
       i++;
     } else if (ch === '/' && source[i + 1] === '/') {
-      const end = source.indexOf('\n', i);
-      i = end === -1 ? source.length : end;
+      i = lineEnd(source, i);
     } else if (ch === '/' && source[i + 1] === '*') {
       const end = source.indexOf('*/', i + 2);
       i = end === -1 ? source.length : end + 2;

@@ -215,10 +215,9 @@ function parseWithOxc(sourceCode, filePath) {
     result = parseText(source, filePath);
   } catch (err) {
     if (source.search(TYPESCRIPT_ONLY_WHITESPACE) === -1) throw err;
-    result = parseText(
-      source.replace(TYPESCRIPT_ONLY_WHITESPACE, ' '),
-      filePath,
-    );
+    const respaced = source.replace(TYPESCRIPT_ONLY_WHITESPACE, ' ');
+    if (nestingProblem(respaced)) throw err;
+    result = parseText(respaced, filePath);
   }
 
   const { program } = result;

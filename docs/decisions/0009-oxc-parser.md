@@ -50,7 +50,10 @@ which `oxc-parser` does not provide. `typescript` and
   a file with 300 to 1,000 chained `else if` branches that used to parse is now
   skipped with a warning. The scan is a heuristic: the crash points were not
   measured on Linux or Windows, and it covers the nesting shapes that were
-  tested, not every one the grammar allows. Running the parser in a child process would remove the
+  tested, not every one the grammar allows. It is also not a defence against a hostile
+  file: text crafted to make the scan and the parser disagree, such as a
+  division the scan reads as a regular expression, still crashes the process.
+  Running the parser in a child process would remove the
   risk entirely and was not done, to keep the CLI a single fast process.
 - A parse that reports an error and stops before the end of the source is
   treated as failed. `oxc-parser` returns the statements before a lexer error,
