@@ -76,17 +76,28 @@ const SKIPPED_AST_KEYS = new Set(['parent', 'loc', 'range', 'comments']);
  * @returns {void}
  */
 function traverse(root, visit) {
-  const walk = (node) => {
-    if (!node || typeof node !== 'object') return;
+  const pending = [root];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) {
+        if (node[i] && typeof node[i] === 'object') pending.push(node[i]);
+      }
+      continue;
+    }
     if (typeof node.type === 'string') visit(node);
+    const first = pending.length;
     for (const key in node) {
       if (SKIPPED_AST_KEYS.has(key)) continue;
       const child = node[key];
-      if (Array.isArray(child)) child.forEach(walk);
-      else if (child && typeof child === 'object') walk(child);
+      if (child && typeof child === 'object') pending.push(child);
     }
-  };
-  walk(root);
+    for (let lo = first, hi = pending.length - 1; lo < hi; lo++, hi--) {
+      const swapped = pending[lo];
+      pending[lo] = pending[hi];
+      pending[hi] = swapped;
+    }
+  }
 }
 
 export {

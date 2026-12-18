@@ -7,6 +7,7 @@ import {
   matchJSDocToItems,
   parseFile,
   parseJSDoc,
+  scanDirectory,
 } from '../src/parser.js';
 
 const DOC = '/**\n * Adds\n * @param {number} a - A\n */\n';
@@ -187,6 +188,139 @@ describe('code that cannot be parsed', () => {
     expect(parseJSDoc(cutOff).map((doc) => doc.parsed.description)).toEqual([
       'Adds',
     ]);
+  });
+});
+
+describe('code the parser stops part of the way through', () => {
+  it.each([
+    ['an unterminated string', '"'],
+    ['a stray character', '#'],
+    ['a curly quote', '\u201c'],
+  ])('reports %s instead of dropping the rest of the file', (_label, bad) => {
+    const source = `function a() {}\n${bad}\nfunction b() {}`;
+    expect(extractFunctions(source)).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to parse'),
+    );
+  });
+
+  it('accepts recoverable errors followed by trailing comments', () => {
+    const source = 'const x: number;\nfunction f() {}\n// end\n/* done */\n';
+    expect(extractFunctions(source).map((i) => i.name)).toEqual(['f']);
+  });
+});
+
+describe('whitespace only TypeScript recognises', () => {
+  it.each([
+    [
+      'a zero-width space between tokens',
+      'function a(x,\u200b y) {}\nfunction b() {}',
+    ],
+    [
+      'a zero-width space at a line start',
+      'function a() {}\n\u200bfunction b() {}',
+    ],
+    ['a next-line character', 'function a() {}\u0085function b() {}'],
+  ])('parses %s', (_label, source) => {
+    expect(extractFunctions(source).map((i) => i.name)).toEqual(['a', 'b']);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps offsets, so types after the character read correctly', () => {
+    const [item] = extractFunctions(
+      'function a(x:\u200b Map<string, number>) {}',
+    );
+    expect(item.paramDetails[0].type).toBe('Map<string, number>');
+  });
+});
+
+describe('source that is not a string', () => {
+  it('converts a Buffer', () => {
+    const source = Buffer.from('/** Doc */\nfunction f(a) {}');
+    expect(extractFunctions(source).map((i) => i.name)).toEqual(['f']);
+    expect(parseJSDoc(source)).toHaveLength(1);
+  });
+});
+
+describe('deeply nested source', () => {
+  const tail = '\nfunction f() {}';
+
+  it.each([
+    ['nested arrays', `var x = ${'['.repeat(5000)}${']'.repeat(5000)};`],
+    ['nested objects', `var x = ${'{a:'.repeat(5000)}1${'}'.repeat(5000)};`],
+    ['nested blocks', `${'{'.repeat(6000)}${'}'.repeat(6000)}`],
+    ['nested templates', `x = ${'`${'.repeat(3000)}1${'}`'.repeat(3000)};`],
+    ['chained else branches', `if (a) {}${' else if (a) {}'.repeat(8000)}`],
+    ['unbraced nested ifs', `${'if(a)'.repeat(6000)};`],
+    ['nested conditionals', `x = ${'a ? b : '.repeat(12000)}c;`],
+    ['curried arrows', `x = ${'a => '.repeat(6000)}c;`],
+    ['a long concatenation', `x = ${Array(60000).fill('"r"').join(' +\n ')};`],
+    ['a long method chain', `p${'.then(function(){})'.repeat(60000)};`],
+    ['repeated unary operators', `x = ${'!'.repeat(100000)}c;`],
+    ['repeated calls', `x = a${'()'.repeat(100000)};`],
+    ['repeated new', `x = ${'new '.repeat(30000)}a;`],
+  ])('skips %s with a warning instead of crashing', (_label, source) => {
+    expect(extractFunctions(source + tail)).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('nested too deeply'),
+    );
+  });
+
+  it('skips a tree too deep for the parser to walk', () => {
+    const source = `p${'.then(function(){})'.repeat(1800)};${tail}`;
+    expect(extractFunctions(source)).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('syntax tree deeper than'),
+    );
+  });
+
+  it.each([
+    ['150 nested arrays', `var x = ${'['.repeat(150)}${']'.repeat(150)};`],
+    ['200 chained else branches', `if (a) {}${' else if (a) {}'.repeat(200)}`],
+    [
+      'a 1,000-term concatenation',
+      `x = ${Array(1000).fill('"r"').join(' + ')};`,
+    ],
+    ['brackets inside a string', `x = "${'(['.repeat(500)}";`],
+    ['brackets inside a template', `x = \`${'{('.repeat(500)}\`;`],
+    ['brackets inside a regular expression', `x = /${'\\('.repeat(500)}[(]/;`],
+    [
+      'brackets inside comments',
+      `// ${'('.repeat(500)}\n/* ${'['.repeat(500)} */`,
+    ],
+    ['5,000 statements without semicolons', 'a.b = c.d + e.f\n'.repeat(5000)],
+    [
+      'an object with 3,000 conditional properties',
+      `x = {${'a: b ? 1 : 2,\n'.repeat(3000)}};`,
+    ],
+    [
+      '1,000 sibling JSX elements',
+      `x = <ul>\n${"<li key={k}>it's {v}.</li>\n".repeat(1000)}</ul>;`,
+    ],
+    [
+      '2,000 statements each using new and await',
+      'const a = await new B()\n'.repeat(2000),
+    ],
+    ['600 separate if statements', 'if (a) b()\n'.repeat(600)],
+  ])('still parses %s', (_label, source) => {
+    expect(extractFunctions(source + tail).map((i) => i.name)).toEqual(['f']);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('warnings about paths', () => {
+  it('strips control characters when a directory cannot be read', async () => {
+    await scanDirectory(path.join(tmpDir, 'missing\u001b[31m'));
+    const [warning] = console.warn.mock.calls[0];
+    expect(warning).toContain('Could not read directory');
+    expect(warning).not.toContain('\u001b');
+  });
+
+  it('strips control characters when a file is too large', async () => {
+    await parse('big\u001b[31m.js', `//${' '.repeat(1024 * 1024)}`);
+    const [warning] = console.warn.mock.calls[0];
+    expect(warning).toContain('exceeds 1 MB limit');
+    expect(warning).not.toContain('\u001b');
   });
 });
 

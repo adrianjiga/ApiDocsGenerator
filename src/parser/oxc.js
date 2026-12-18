@@ -1,8 +1,11 @@
 import path from 'node:path';
 import { parseSync } from 'oxc-parser';
+import { nestingProblem } from './nesting.js';
 
 const TS_ONLY_EXTENSIONS = new Set(['.ts', '.mts', '.cts']);
 const DECLARATION_FILE_REGEX = /\.d\.[cm]?ts$/i;
+const MAX_AST_DEPTH = 3000;
+const TYPESCRIPT_ONLY_WHITESPACE = /[\u200B\u0085]/g;
 
 /**
  * Pick the language variant to parse a file as. TypeScript-only extensions
@@ -61,22 +64,45 @@ function createLocator(source) {
  * @param {Object} root - AST root whose nodes carry `start` and `end` offsets
  * @param {Function} locate - Locator from createLocator
  * @returns {void}
+ * @throws {Error} When the tree is deeper than MAX_AST_DEPTH, which the
+ *   recursive helpers that read it later could not walk
  */
 function addLocations(root, locate) {
-  const walk = (node) => {
-    if (!node || typeof node !== 'object') return;
+  const nodes = [root];
+  const depths = [0];
+  while (nodes.length > 0) {
+    const node = nodes.pop();
+    const depth = depths.pop();
     if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
+      for (let i = 0; i < node.length; i++) {
+        if (node[i] && typeof node[i] === 'object') {
+          nodes.push(node[i]);
+          depths.push(depth);
+        }
+      }
+      continue;
     }
-    if (typeof node.type === 'string' && typeof node.start === 'number') {
+    if (depth > MAX_AST_DEPTH) {
+      throw new Error(
+        `nested too deeply (syntax tree deeper than ${MAX_AST_DEPTH} levels)`,
+      );
+    }
+    if (typeof node.start === 'number') {
       node.loc = { start: locate(node.start), end: locate(node.end) };
     }
     for (const key in node) {
-      if (key !== 'loc' && key !== 'range') walk(node[key]);
+      const child = node[key];
+      if (
+        child &&
+        typeof child === 'object' &&
+        key !== 'loc' &&
+        key !== 'range'
+      ) {
+        nodes.push(child);
+        depths.push(depth + 1);
+      }
     }
-  };
-  walk(root);
+  }
 }
 
 /**
@@ -111,17 +137,42 @@ function describeComments(source, rawComments, locate) {
 }
 
 /**
- * Parse source code with oxc-parser into a TS-ESTree AST whose nodes carry
- * `range` and `loc`, with the comments attached as `comments`. Code with
- * errors the parser can recover from still yields an AST.
- * @param {string} sourceCode - JavaScript/TypeScript source code
- * @param {string} [filePath] - Source path, used to pick the language variant
- * @returns {Object} AST
- * @throws {Error} When the source cannot be parsed
+ * Whether code is left after the last statement the parser produced, which
+ * means it stopped part of the way through the source
+ * @param {string} source - Source code
+ * @param {Object} result - Result of parseSync
+ * @returns {boolean} True when the program does not cover the source
  */
-function parseWithOxc(sourceCode, filePath) {
+function stoppedEarly(source, result) {
+  const { body } = result.program;
+  let offset = body.length > 0 ? body[body.length - 1].end : 0;
+  let index = 0;
+  for (;;) {
+    while (offset < source.length && /\s/.test(source[offset])) offset++;
+    while (
+      index < result.comments.length &&
+      result.comments[index].start < offset
+    ) {
+      index++;
+    }
+    if (result.comments[index]?.start !== offset) break;
+    offset = result.comments[index].end;
+  }
+  return offset < source.length;
+}
+
+/**
+ * Run oxc-parser on source text. Errors the parser recovers from are
+ * ignored; a parse fails only when it reports an error and stops before the
+ * end of the source.
+ * @param {string} source - Source code
+ * @param {string} [filePath] - Source path, used to pick the language variant
+ * @returns {Object} Result of parseSync
+ * @throws {Error} When the source cannot be parsed to its end
+ */
+function parseText(source, filePath) {
   const parseAs = (lang) =>
-    parseSync(filePath || 'source.tsx', sourceCode, {
+    parseSync(filePath || 'source.tsx', source, {
       lang,
       range: true,
       preserveParens: false,
@@ -137,13 +188,43 @@ function parseWithOxc(sourceCode, filePath) {
     if (failures(withoutJsx).length === 0) result = withoutJsx;
   }
 
-  const { program } = result;
   const [failure] = failures(result);
-  if (failure && program.body.length === 0) throw new Error(failure.message);
+  if (failure && stoppedEarly(source, result)) throw new Error(failure.message);
+  return result;
+}
 
-  const locate = createLocator(sourceCode);
+/**
+ * Parse source code with oxc-parser into a TS-ESTree AST whose nodes carry
+ * `range` and `loc`, with the comments attached as `comments`. Code with
+ * errors the parser can recover from still yields an AST. Source that nests
+ * deeply enough to risk a native stack overflow is refused before parsing.
+ * @param {*} sourceCode - JavaScript/TypeScript source code; anything but a string is converted to one
+ * @param {string} [filePath] - Source path, used to pick the language variant
+ * @returns {Object} AST
+ * @throws {Error} When the source cannot be parsed
+ */
+function parseWithOxc(sourceCode, filePath) {
+  const source = String(sourceCode);
+  const problem = nestingProblem(source);
+  if (problem) {
+    throw new Error(`nested too deeply to parse safely (${problem})`);
+  }
+
+  let result;
+  try {
+    result = parseText(source, filePath);
+  } catch (err) {
+    if (source.search(TYPESCRIPT_ONLY_WHITESPACE) === -1) throw err;
+    result = parseText(
+      source.replace(TYPESCRIPT_ONLY_WHITESPACE, ' '),
+      filePath,
+    );
+  }
+
+  const { program } = result;
+  const locate = createLocator(source);
   addLocations(program, locate);
-  program.comments = describeComments(sourceCode, result.comments, locate);
+  program.comments = describeComments(source, result.comments, locate);
   return program;
 }
 
