@@ -270,6 +270,26 @@ describe('deeply nested source', () => {
     );
   });
 
+  it.each([
+    ['a lone carriage return', '\r'],
+    ['a line separator', '\u2028'],
+    ['a paragraph separator', '\u2029'],
+  ])('ends a line comment at %s', (_label, lineBreak) => {
+    const source = `// note${lineBreak}x = ${'['.repeat(5000)}${']'.repeat(5000)};`;
+    expect(extractFunctions(source)).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('nested too deeply'),
+    );
+  });
+
+  it('counts else branches separated by a no-break space', () => {
+    const source = `if (a) {}${'\u00a0else if (a) {}'.repeat(8000)}`;
+    expect(extractFunctions(source)).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('nested too deeply'),
+    );
+  });
+
   it('skips a tree too deep for the parser to walk', () => {
     const source = `p${'.then(function(){})'.repeat(1800)};${tail}`;
     expect(extractFunctions(source)).toEqual([]);
