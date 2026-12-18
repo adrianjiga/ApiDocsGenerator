@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Changed
 
 - Source files are parsed with `oxc-parser` in place of `@typescript-eslint/typescript-estree`. The package no longer depends on `typescript`: a production install drops from about 30 MB to about 8 MB, and the CLI starts about 140 ms sooner. `oxc-parser` ships a native binary as an optional dependency, so installs must not omit optional dependencies
@@ -91,5 +93,6 @@ Initial public release as `@adrianjiga/api-docs-generator`. Requires Node.js 22.
 - Generated output uses paths relative to the scanned directory, not absolute machine paths
 - Programmatic API exporting the `generator`, `parser` and `analyzer` modules
 
+[0.3.0]: https://github.com/adrianjiga/ApiDocsGenerator/releases/tag/v0.3.0
 [0.2.0]: https://github.com/adrianjiga/ApiDocsGenerator/releases/tag/v0.2.0
 [0.1.0]: https://github.com/adrianjiga/ApiDocsGenerator/releases/tag/v0.1.0
