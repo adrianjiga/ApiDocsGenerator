@@ -16,10 +16,12 @@ change can weigh the original trade-off before unpicking it.
 - [0004-routes-do-not-require-returns](0004-routes-do-not-require-returns.md) —
   a route is documented with a description and its path parameters.
 - [0005-typescript-6-not-7](0005-typescript-6-not-7.md) — stay on TypeScript
-  `~6.0.3` until the parser supports TypeScript 7.
+  `~6.0.3` until the parser supports TypeScript 7 (superseded by **0009**).
 - [0006-node-22-minimum](0006-node-22-minimum.md) — require Node.js 22.12+ and
   test on 22, 24 and 26.
 - [0007-biome-over-eslint-prettier](0007-biome-over-eslint-prettier.md) — one
   tool for linting, formatting and import order.
 - [0008-relative-output-paths](0008-relative-output-paths.md) — generated files
   contain paths relative to the scanned directory, never absolute ones.
+- [0009-oxc-parser](0009-oxc-parser.md) — parse with `oxc-parser`, so the
+  package no longer depends on TypeScript.

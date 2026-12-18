@@ -1,6 +1,6 @@
 # 0005 — Stay on TypeScript 6.0 until the parser supports 7
 
-**Status**: Accepted
+**Status**: Superseded by [0009](0009-oxc-parser.md)
 
 ## Context
 

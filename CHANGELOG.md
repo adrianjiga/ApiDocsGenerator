@@ -9,8 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Source files are parsed with `oxc-parser` in place of `@typescript-eslint/typescript-estree`. The package no longer depends on `typescript`: a production install drops from about 30 MB to about 8 MB, and the CLI starts about 140 ms sooner. `oxc-parser` ships a native binary as an optional dependency, so installs must not omit optional dependencies
+- Routes inside chained calls with nested callbacks, e.g. `app.register(fn).after(fn)`, are listed in source order
 - `commander` upgraded from 14 to 15. The error for surplus command-line arguments now lists them, e.g. `too many arguments for 'scan'. Expected 1 argument but got 2: ./examples, extra.`
 - `js-yaml` upgraded from 4 to 5. `openapi.yaml` output is unchanged
+
+### Added
+
+- The CLI explains how to fix the install when the parser's native binary is missing, in place of a stack trace
+
+### Fixed
+
+- Files using sloppy-mode `with` statements, legacy octal literals or HTML-style `<!--` comments are parsed; they used to fail with a warning and yield no items
+- `extractFunctions` and `parseJSDoc` accept angle-bracket casts such as `<number>value` in source given as a string
 
 ## [0.2.0] - 2026-11-20
 

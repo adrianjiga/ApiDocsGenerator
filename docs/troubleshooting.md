@@ -166,14 +166,17 @@ counting every heading (the title, `### Functions`, each function heading). The
 links are correct on GitHub. Other Markdown renderers that build anchors
 differently, or that do not number duplicates, may not match.
 
-## `npm install` reports vulnerabilities in `picomatch`
+## `the parser's native binary for this platform is not installed`
 
-The warning comes from `picomatch`, which reaches this package through
-`@typescript-eslint/typescript-estree` and `tinyglobby`. The advisory is a
-regular-expression denial of service in glob matching, and no fixed release
-exists yet.
+Source files are parsed with `oxc-parser`, which ships a prebuilt binary for
+each platform as an optional dependency. The CLI prints this error when that
+binary is missing, which happens when:
 
-It cannot be triggered through this tool: the parser is never given a
-TypeScript project or glob patterns, so `tinyglobby` is not used. The warning
-will go away once a fixed `picomatch` is published and the dependency is
-updated.
+- dependencies were installed with `--omit=optional` or `--no-optional`;
+- `node_modules` was copied from another operating system or CPU architecture,
+  for example from macOS into a Linux container;
+- a lockfile created on one platform left out the binary for another.
+
+Install again on the machine that runs the tool, without omitting optional
+dependencies. If the lockfile is the cause, delete `node_modules` and the
+lockfile and reinstall.

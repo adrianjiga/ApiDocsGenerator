@@ -66,18 +66,29 @@ separators.
 
 ## Parsing
 
-Each file is parsed once with `@typescript-eslint/typescript-estree`
-(`parseSource`), with `loc`, `range`, `comment` and `tokens` enabled and
-`allowInvalidAST: true`.
+Each file is parsed once with `oxc-parser` (`parseSource`, which calls
+`parseWithOxc` in `src/parser/oxc.js`). The parser returns a TS-ESTree AST whose
+nodes carry `range` offsets, plus a list of comments. `parseWithOxc` adds what
+the rest of the parser reads and `oxc-parser` does not provide:
 
-The file path is passed as `filePath`, which lets TypeScript pick the language
-variant from the extension: `.ts`, `.mts` and `.cts` parse without JSX, so
-angle-bracket casts such as `<T>value` work, while `.js`, `.jsx` and `.tsx`
-allow JSX. The `jsx: true` option only applies when no file path is given, as
-in the string-based library functions `parseJSDoc` and `extractFunctions`.
+- `loc` on every node, with lines derived from the offsets (`\n`, `\r\n`, a
+  lone `\r`, U+2028 and U+2029 each end a line);
+- `range`, `loc` and `nextLine` on every comment, where `nextLine` is the line
+  of the first code after the comment, skipping whitespace and other comments.
 
-If parsing throws (a syntax error), `parseFile` logs
-`Warning: Failed to parse <file>: ...` and the file yields no items.
+The language variant comes from the file extension: `.ts`, `.mts` and `.cts`
+parse without JSX, so angle-bracket casts such as `<T>value` work;
+`.d.ts` files parse as declarations; everything else, including `.js`, parses
+as TSX, which also accepts plain JavaScript, JSX and type annotations. Source
+given without a file path, as in the library functions `parseJSDoc` and
+`extractFunctions`, parses as TSX too. When TSX parsing reports errors and
+parsing the same text without JSX does not, the result without JSX is used.
+
+`oxc-parser` reports errors in a list and recovers from many of them, such as a
+`return` outside a function or a duplicate declaration; those files still yield
+items. A parse counts as failed only when there are errors and the program is
+empty. `parseFile` then logs `Warning: Failed to parse <file>: ...` and the
+file yields no items.
 
 ### JSDoc extraction
 
@@ -102,7 +113,7 @@ to.
 ## Detection
 
 `collectItems` walks the AST once (`traverse`), skipping `parent`, `loc`,
-`range`, `tokens` and `comments`, and turns these nodes into items.
+`range` and `comments`, and turns these nodes into items.
 
 ### Functions
 
