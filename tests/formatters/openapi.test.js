@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { generateOpenAPI } from '../../src/formatters/openapi.js';
 import { parseFile } from '../../src/parser.js';
@@ -9,7 +9,7 @@ import { makeRoute, mockApiData } from '../fixtures.js';
 
 /** Helper: parse the YAML output into a JS object. */
 function parse(apiData) {
-  return yaml.load(generateOpenAPI(apiData));
+  return load(generateOpenAPI(apiData));
 }
 
 // ---------------------------------------------------------------------------
@@ -21,7 +21,7 @@ describe('generateOpenAPI – basic output', () => {
   });
 
   it('returns valid YAML', () => {
-    expect(() => yaml.load(generateOpenAPI(mockApiData))).not.toThrow();
+    expect(() => load(generateOpenAPI(mockApiData))).not.toThrow();
   });
 });
 
@@ -374,7 +374,7 @@ describe('generateOpenAPI – config overrides', () => {
       apiVersion: '2.0.0',
       serverUrl: 'https://api.example.com',
     };
-    const spec = yaml.load(generateOpenAPI(mockApiData, config));
+    const spec = load(generateOpenAPI(mockApiData, config));
     expect(spec.info.title).toBe('Custom API');
     expect(spec.info.version).toBe('2.0.0');
     expect(spec.servers[0].url).toBe('https://api.example.com');
