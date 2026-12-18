@@ -1,4 +1,4 @@
-import yaml from 'js-yaml';
+import { dump } from 'js-yaml';
 import {
   cleanTagDescription,
   getParamTags,
@@ -397,10 +397,9 @@ function generateOpenAPI(apiData, config = {}) {
   }
   spec.paths = pathsObj;
 
-  return yaml.dump(spec, {
+  return dump(spec, {
     lineWidth: -1,
-    quotingType: "'",
-    forceQuotes: false,
+    quoteStyle: 'single',
   });
 }
 
