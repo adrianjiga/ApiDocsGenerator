@@ -289,7 +289,7 @@ describe('deeply nested source', () => {
     const source = `x = "a${separator}" + ${'['.repeat(5000)}${']'.repeat(5000)};`;
     expect(extractFunctions(source)).toEqual([]);
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('nested too deeply'),
+      expect.stringContaining('nested brackets'),
     );
   });
 
