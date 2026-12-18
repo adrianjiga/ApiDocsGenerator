@@ -185,26 +185,31 @@ unparseable files.
 
 ## File Map
 
-| File                              | Responsibility                                                                                        |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `bin/api-docs-generator`          | Executable shim; imports and calls `run()`                                                            |
-| `src/cli.js`                      | commander program, `generate`/`audit`/`scan` actions, `resolveConfig`, `run`                          |
-| `src/index.js`                    | Library entry; re-exports `analyzer`, `generator`, `parser`                                           |
-| `src/generator.js`                | Default config, config discovery/loading, `generate()` orchestration, `GENERATION_REPORT.md`          |
-| `src/parser.js`                   | Parser entry point: `parseFile`, `parseDirectory`, and re-exports of the public parser functions      |
-| `src/parser/ast.js`               | `parseSource` (typescript-estree), `traverse`, and AST helpers shared by the other parser modules     |
-| `src/parser/jsdoc.js`             | Comment collection, tag normalization, `parseJSDoc`, `matchJSDocToItems`                              |
-| `src/parser/exports.js`           | `collectExports`: module-level scope (blocks, IIFE, UMD) and exported names                           |
-| `src/parser/routes.js`            | HTTP methods, route server filtering, Express/Fastify route handlers, `extractRouteParams`            |
-| `src/parser/items.js`             | Function, class and object-method collection; `collectItems` and `extractFunctions`                   |
-| `src/parser/scan.js`              | `scanDirectory` and `compileExcludeRegex`                                                             |
-| `src/analyzer.js`                 | Coverage rules (`checkDocumentation`) and `analyzeCoverage` report                                    |
-| `src/utils.js`                    | Default exclude pattern, HTML escaping, slugs/ids, param names, tag helpers, file labels, percentages |
-| `src/formatters/registry.js`      | Format name → `{ generate, filename, type }` map, including aliases                                   |
-| `src/formatters/markdown.js`      | `API.md`; TOC anchors follow GitHub's heading slugs                                                   |
-| `src/formatters/html.js`          | Self-contained `index.html`; all source text escaped                                                  |
-| `src/formatters/json.js`          | `api.json` with a `meta` block and scan-relative file paths                                           |
-| `src/formatters/openapi.js`       | `openapi.yaml` (OpenAPI 3.0.3) from routes only                                                       |
-| `src/formatters/terminal.js`      | Coverage report printed to stdout; colour only on a TTY without `NO_COLOR`                            |
-| `src/formatters/dashboard.js`     | Self-contained `coverage-dashboard.html` coverage report                                              |
-| `src/formatters/shared-styles.js` | `BASE_CSS` shared by the HTML formatters                                                              |
+| File                              | Responsibility                                                                                     |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `bin/api-docs-generator`          | Executable shim; imports and calls `run()`                                                         |
+| `src/cli.js`                      | commander program, `generate`/`audit`/`scan` actions, `resolveConfig`, `run`                       |
+| `src/index.js`                    | Library entry; re-exports `analyzer`, `generator`, `parser`                                        |
+| `src/generator.js`                | Default config, config discovery/loading, `generate()` orchestration, `GENERATION_REPORT.md`       |
+| `src/parser.js`                   | Parser entry point: `parseFile`, `parseDirectory`, and re-exports of the public parser functions   |
+| `src/parser/ast.js`               | `parseSource` (typescript-estree), `traverse`, and AST helpers shared by the other parser modules  |
+| `src/parser/jsdoc.js`             | Comment collection, tag normalization, `parseJSDoc`, `matchJSDocToItems`                           |
+| `src/parser/exports.js`           | `collectExports`: module-level scope (blocks, IIFE, UMD) and exported names                        |
+| `src/parser/routes.js`            | HTTP methods, route server filtering, Express/Fastify route handlers, `extractRouteParams`         |
+| `src/parser/items.js`             | Function, class and object-method collection; `collectItems` and `extractFunctions`                |
+| `src/parser/scan.js`              | `scanDirectory` and `compileExcludeRegex`                                                          |
+| `src/analyzer.js`                 | Coverage rules (`checkDocumentation`) and `analyzeCoverage` report                                 |
+| `src/utils.js`                    | Re-exports everything in `src/utils/`; the rest of `src/` and the tests import from here           |
+| `src/utils/config.js`             | `DEFAULT_EXCLUDE_PATTERN` and `normalizeRouteServers`                                              |
+| `src/utils/coverage.js`           | `calcPercentage`, the default threshold and `coverageLevel`                                        |
+| `src/utils/params.js`             | Parameter names, types and defaults read from AST nodes; `nodeText`                                |
+| `src/utils/tags.js`               | JSDoc tag filters and the `describeParams`/`describeReturns`/`describeExtras` views; `inlineLinks` |
+| `src/utils/text.js`               | HTML escaping, slugs/ids, control-character stripping, `curlCommand`, unique file labels           |
+| `src/formatters/registry.js`      | Format name → `{ generate, filename, type }` map, including aliases                                |
+| `src/formatters/markdown.js`      | `API.md`; TOC anchors follow GitHub's heading slugs                                                |
+| `src/formatters/html.js`          | Self-contained `index.html`; all source text escaped                                               |
+| `src/formatters/json.js`          | `api.json` with a `meta` block and scan-relative file paths                                        |
+| `src/formatters/openapi.js`       | `openapi.yaml` (OpenAPI 3.0.3) from routes only                                                    |
+| `src/formatters/terminal.js`      | Coverage report printed to stdout; colour only on a TTY without `NO_COLOR`                         |
+| `src/formatters/dashboard.js`     | Self-contained `coverage-dashboard.html` coverage report                                           |
+| `src/formatters/shared-styles.js` | `BASE_CSS` shared by the HTML formatters                                                           |
