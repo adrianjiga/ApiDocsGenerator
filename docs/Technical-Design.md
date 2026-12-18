@@ -104,12 +104,12 @@ JavaScript cannot catch. `nestingProblem` (`src/parser/nesting.js`) therefore
 scans the text before any parse and refuses a file that exceeds one of these
 limits, counted per bracket level:
 
-| Shape                                                                                                       | Limit |
-| ----------------------------------------------------------------------------------------------------------- | ----- |
-| Nested brackets `(`, `[`, `{`, including `${` in templates                                                  | 200   |
-| Chained `else` branches                                                                                     | 300   |
-| Nested conditionals, arrow functions, or prefix keywords such as `new`, `await` and `if`, in one expression | 400   |
-| Operator characters and bracket pairs in one expression                                                     | 4000  |
+| Shape                                                                                                                       | Limit |
+| --------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Nested brackets `(`, `[`, `{`, including `${` in templates                                                                  | 200   |
+| Chained `else` branches                                                                                                     | 300   |
+| Nested conditionals, arrow functions, type arguments, or prefix keywords such as `new`, `await` and `if`, in one expression | 400   |
+| Operator characters and bracket pairs in one expression                                                                     | 4000  |
 
 The scan is lexical. It skips strings, comments, template text and regular
 expressions, and it ends an expression at `;`, at `,`, at a `}` followed by a

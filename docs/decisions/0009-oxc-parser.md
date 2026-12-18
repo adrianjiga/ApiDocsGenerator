@@ -49,8 +49,8 @@ which `oxc-parser` does not provide. `typescript` and
   parsing, with limits at least ten times below the measured crash points, so
   a file with 300 to 1,000 chained `else if` branches that used to parse is now
   skipped with a warning. The scan is a heuristic: the crash points were not
-  measured on Linux or Windows, and nested generic type arguments thousands
-  deep are not counted. Running the parser in a child process would remove the
+  measured on Linux or Windows, and it covers the nesting shapes that were
+  tested, not every one the grammar allows. Running the parser in a child process would remove the
   risk entirely and was not done, to keep the CLI a single fast process.
 - A parse that reports an error and stops before the end of the source is
   treated as failed. `oxc-parser` returns the statements before a lexer error,
