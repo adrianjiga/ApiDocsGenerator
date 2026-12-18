@@ -33,22 +33,12 @@ const GAUGE_RADIUS = 90;
 const GAUGE_CIRCUMFERENCE = 2 * Math.PI * GAUGE_RADIUS;
 
 /**
- * Generate a self-contained HTML dashboard showing documentation coverage
- * @param {Object} report - Coverage analysis report from analyzeCoverage()
- * @param {number} [threshold=80] - Coverage threshold the colors are judged against
- * @returns {string} Self-contained HTML dashboard
+ * Table rows listing each documentation gap
+ * @param {Array} gaps - Gaps from the coverage report
+ * @returns {string} HTML rows
  */
-function generateDashboard(report, threshold = DEFAULT_COVERAGE_THRESHOLD) {
-  const { summary, files, gaps } = report;
-  const coverage = summary.coveragePercentage;
-
-  const gaugeColor = getCoverageColor(coverage, threshold);
-
-  /**
-   * Generate documentation gap rows
-   * @returns {string} HTML rows for documentation gaps
-   */
-  const gapRows = gaps
+function gapRows(gaps) {
+  return gaps
     .map(
       (gap) => `
       <tr>
@@ -62,12 +52,16 @@ function generateDashboard(report, threshold = DEFAULT_COVERAGE_THRESHOLD) {
     `,
     )
     .join('');
+}
 
-  /**
-   * Generate per-file coverage rows
-   * @returns {string} HTML rows for per-file coverage
-   */
-  const fileRows = files
+/**
+ * Table rows showing each file's coverage
+ * @param {Array} files - Per-file coverage from the coverage report
+ * @param {number} threshold - Coverage threshold percentage
+ * @returns {string} HTML rows
+ */
+function fileRows(files, threshold) {
+  return files
     .map(
       (file) => `
       <tr>
@@ -84,6 +78,86 @@ function generateDashboard(report, threshold = DEFAULT_COVERAGE_THRESHOLD) {
     `,
     )
     .join('');
+}
+
+/**
+ * Documentation Gaps section: a table of the gaps, or a notice that there
+ * are none
+ * @param {Array} gaps - Gaps from the coverage report
+ * @returns {string} HTML fragment
+ */
+function gapsSection(gaps) {
+  return gaps.length > 0
+    ? `
+    <div class="section">
+      <h2 class="section-title">Documentation Gaps</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Type</th>
+            <th>Name</th>
+            <th>Line</th>
+            <th>Severity</th>
+            <th>Missing</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${gapRows(gaps)}
+        </tbody>
+      </table>
+    </div>
+    `
+    : `
+    <div class="section">
+      <h2 class="section-title">Documentation Gaps</h2>
+      <div class="empty-state">
+        <div class="empty-state-icon">✓</div>
+        <p>Perfect documentation coverage! No gaps found.</p>
+      </div>
+    </div>
+    `;
+}
+
+/**
+ * Per-File Coverage section
+ * @param {Array} files - Per-file coverage from the coverage report
+ * @param {number} threshold - Coverage threshold percentage
+ * @returns {string} HTML fragment, empty when the report has no files
+ */
+function filesSection(files, threshold) {
+  if (files.length === 0) return '';
+  return `
+    <div class="section">
+      <h2 class="section-title">Per-File Coverage</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Total Items</th>
+            <th>Documented</th>
+            <th>Coverage</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${fileRows(files, threshold)}
+        </tbody>
+      </table>
+    </div>
+    `;
+}
+
+/**
+ * Generate a self-contained HTML dashboard showing documentation coverage
+ * @param {Object} report - Coverage analysis report from analyzeCoverage()
+ * @param {number} [threshold=80] - Coverage threshold the colors are judged against
+ * @returns {string} Self-contained HTML dashboard
+ */
+function generateDashboard(report, threshold = DEFAULT_COVERAGE_THRESHOLD) {
+  const { summary, files, gaps } = report;
+  const coverage = summary.coveragePercentage;
+
+  const gaugeColor = getCoverageColor(coverage, threshold);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -153,61 +227,9 @@ ${dashboardCss(gaugeColor)}
       </div>
     </div>
 
-    ${
-      gaps.length > 0
-        ? `
-    <div class="section">
-      <h2 class="section-title">Documentation Gaps</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>File</th>
-            <th>Type</th>
-            <th>Name</th>
-            <th>Line</th>
-            <th>Severity</th>
-            <th>Missing</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${gapRows}
-        </tbody>
-      </table>
-    </div>
-    `
-        : `
-    <div class="section">
-      <h2 class="section-title">Documentation Gaps</h2>
-      <div class="empty-state">
-        <div class="empty-state-icon">✓</div>
-        <p>Perfect documentation coverage! No gaps found.</p>
-      </div>
-    </div>
-    `
-    }
+    ${gapsSection(gaps)}
 
-    ${
-      files.length > 0
-        ? `
-    <div class="section">
-      <h2 class="section-title">Per-File Coverage</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>File</th>
-            <th>Total Items</th>
-            <th>Documented</th>
-            <th>Coverage</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${fileRows}
-        </tbody>
-      </table>
-    </div>
-    `
-        : ''
-    }
+    ${filesSection(files, threshold)}
 
     <footer>
       <p>Generated by api-docs-generator</p>
