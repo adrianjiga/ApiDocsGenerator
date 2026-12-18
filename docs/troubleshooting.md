@@ -166,7 +166,7 @@ counting every heading (the title, `### Functions`, each function heading). The
 links are correct on GitHub. Other Markdown renderers that build anchors
 differently, or that do not number duplicates, may not match.
 
-## `the parser's native binary for this platform is not installed`
+## `the parser's native binary for this platform (<os>-<arch>) is not installed`
 
 Source files are parsed with `oxc-parser`, which ships a prebuilt binary for
 each platform as an optional dependency. The CLI prints this error when that

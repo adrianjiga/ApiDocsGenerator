@@ -78,7 +78,7 @@ the rest of the parser reads and `oxc-parser` does not provide:
 
 The language variant comes from the file extension: `.ts`, `.mts` and `.cts`
 parse without JSX, so angle-bracket casts such as `<T>value` work;
-`.d.ts` files parse as declarations; everything else, including `.js`, parses
+`.d.ts`, `.d.mts` and `.d.cts` files parse as declarations; everything else, including `.js`, parses
 as TSX, which also accepts plain JavaScript, JSX and type annotations. Source
 given without a file path, as in the library functions `parseJSDoc` and
 `extractFunctions`, parses as TSX too. When TSX parsing reports errors and
@@ -101,9 +101,9 @@ description`, so for tags that take no name (`@returns`, `@return`, `@throws`,
 `@yields`) `normalizeNamelessTag` moves the word it took as a name back to the
 start of the description.
 
-For each block, `nextTokenLine` binary-searches the token list for the first
-token after the comment and records its line as `nextLine`. This is what JSDoc
-matching keys on.
+Each block takes its `nextLine` from the comment `parseWithOxc` produced: the
+line of the first code after the comment, skipping whitespace and other
+comments, or `null` when nothing follows. This is what JSDoc matching keys on.
 
 The exported `parseJSDoc(sourceCode)` falls back to a regex scan when the source
 fails to parse, so it still returns comments for fragments. `parseFile` does not
