@@ -180,3 +180,14 @@ binary is missing, which happens when:
 Install again on the machine that runs the tool, without omitting optional
 dependencies. If the lockfile is the cause, delete `node_modules` and the
 lockfile and reinstall.
+
+## `Failed to parse <file>: nested too deeply`
+
+The file nests brackets, `else if` branches or operators far deeper than
+hand-written code does, typically because it is generated code or data. Parsing
+it could overflow the parser's stack and end the whole run, so the tool skips
+the file and documents the rest.
+
+If the file holds nothing worth documenting, add it to `excludePattern` to
+silence the warning. The limits are listed under "Depth limits" in
+[Technical-Design.md](Technical-Design.md).

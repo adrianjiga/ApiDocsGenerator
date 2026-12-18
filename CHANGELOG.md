@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Source files are parsed with `oxc-parser` in place of `@typescript-eslint/typescript-estree`. The package no longer depends on `typescript`: a production install drops from about 30 MB to about 8 MB, and the CLI starts about 140 ms sooner. `oxc-parser` ships a native binary as an optional dependency, so installs must not omit optional dependencies
+- Files nested far deeper than hand-written code are skipped with a `nested too deeply` warning: more than 200 nested brackets, 300 chained `else` branches, 400 nested conditionals or arrows in one expression, or 4000 operators in one expression. The previous parser failed on such files from about 500 to 1,000 levels
 - Routes inside chained calls with nested callbacks, e.g. `app.register(fn).after(fn)`, are listed in source order
 - `commander` upgraded from 14 to 15. The error for surplus command-line arguments now lists them, e.g. `too many arguments for 'scan'. Expected 1 argument but got 2: ./examples, extra.`
 - `js-yaml` upgraded from 4 to 5. `openapi.yaml` output is unchanged
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Warnings about files that are skipped or cannot be read no longer pass terminal control characters from file names to the terminal
 - Files using sloppy-mode `with` statements, legacy octal literals or HTML-style `<!--` comments are parsed; they used to fail with a warning and yield no items
 - `extractFunctions` and `parseJSDoc` accept angle-bracket casts such as `<number>value` in source given as a string
 

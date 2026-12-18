@@ -41,6 +41,20 @@ which `oxc-parser` does not provide. `typescript` and
 - Routes inside chained calls with nested callbacks are listed in source order.
   The previous parser stored a call's arguments before its callee, which
   reported the outer callback's routes first.
+- A deeply nested file overflows the native parser's stack and kills the
+  process with `SIGSEGV`; measured on macOS arm64 from about 3,000 nested
+  template expressions, 5,000 nested objects or 8,000 chained `else if`
+  branches. The previous parser threw a catchable error from about 500 to 1,000
+  levels. A lexical scan (`src/parser/nesting.js`) refuses such files before
+  parsing, with limits at least ten times below the measured crash points, so
+  a file with 300 to 1,000 chained `else if` branches that used to parse is now
+  skipped with a warning. The scan is a heuristic: the crash points were not
+  measured on Linux or Windows, and nested generic type arguments thousands
+  deep are not counted. Running the parser in a child process would remove the
+  risk entirely and was not done, to keep the CLI a single fast process.
+- A parse that reports an error and stops before the end of the source is
+  treated as failed. `oxc-parser` returns the statements before a lexer error,
+  and using them would silently drop the rest of the file.
 - Some code the previous parser rejected now parses: sloppy-mode `with` and
   octal literals, HTML-style comments, and angle-bracket casts in source given
   without a file name.

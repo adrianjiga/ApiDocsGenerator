@@ -86,9 +86,38 @@ parsing the same text without JSX does not, the result without JSX is used.
 
 `oxc-parser` reports errors in a list and recovers from many of them, such as a
 `return` outside a function or a duplicate declaration; those files still yield
-items. A parse counts as failed only when there are errors and the program is
-empty. `parseFile` then logs `Warning: Failed to parse <file>: ...` and the
-file yields no items.
+items. A parse counts as failed when there are errors and the parser stopped
+before the end of the source, that is, when code is left after the last
+statement it produced. Such a partial program is never used. `parseFile` then
+logs `Warning: Failed to parse <file>: ...` and the file yields no items.
+
+Two characters that TypeScript treats as whitespace and `oxc-parser` rejects,
+U+200B (zero-width space) and U+0085 (next line), are replaced by a space when
+a parse fails, and the parse is tried again. Offsets do not move. Source that
+is not a string, such as a `Buffer`, is converted with `String()`.
+
+### Depth limits
+
+`oxc-parser` is native code that recurses on its own stack. Source nested
+deeply enough overflows that stack and ends the process with `SIGSEGV`, which
+JavaScript cannot catch. `nestingProblem` (`src/parser/nesting.js`) therefore
+scans the text before any parse and refuses a file that exceeds one of these
+limits, counted per bracket level:
+
+| Shape                                                                                                       | Limit |
+| ----------------------------------------------------------------------------------------------------------- | ----- |
+| Nested brackets `(`, `[`, `{`, including `${` in templates                                                  | 200   |
+| Chained `else` branches                                                                                     | 300   |
+| Nested conditionals, arrow functions, or prefix keywords such as `new`, `await` and `if`, in one expression | 400   |
+| Operator characters and bracket pairs in one expression                                                     | 4000  |
+
+The scan is lexical. It skips strings, comments, template text and regular
+expressions, and it ends an expression at `;`, at `,`, at a `}` followed by a
+new statement, and at a line break where neither side continues an expression.
+After a successful parse, `addLocations` also refuses a syntax tree deeper than
+3000 levels, so the recursive helpers that read the tree cannot overflow the
+JavaScript stack. Either refusal is reported as
+`Failed to parse <file>: nested too deeply ...`.
 
 ### JSDoc extraction
 

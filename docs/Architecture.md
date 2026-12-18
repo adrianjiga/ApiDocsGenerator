@@ -195,6 +195,7 @@ unparseable files.
 | `src/parser.js`                      | Parser entry point: `parseFile`, `parseDirectory`, and re-exports of the public parser functions              |
 | `src/parser/ast.js`                  | `parseSource`, `traverse`, and AST helpers shared by the other parser modules                                 |
 | `src/parser/oxc.js`                  | `parseWithOxc`: runs `oxc-parser`, picks the language variant, adds `loc` to nodes and `nextLine` to comments |
+| `src/parser/nesting.js`              | `nestingProblem`: pre-parse scan that refuses source nested deeply enough to crash the native parser          |
 | `src/parser/jsdoc.js`                | Comment collection, tag normalization, `parseJSDoc`, `matchJSDocToItems`                                      |
 | `src/parser/exports.js`              | `collectExports`: module-level scope (blocks, IIFE, UMD) and exported names                                   |
 | `src/parser/routes.js`               | HTTP methods, route server filtering, Express/Fastify route handlers, `extractRouteParams`                    |
