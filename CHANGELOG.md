@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `commander` upgraded from 14 to 15. The error for surplus command-line arguments now lists them, e.g. `too many arguments for 'scan'. Expected 1 argument but got 2: ./examples, extra.`
+- `js-yaml` upgraded from 4 to 5. `openapi.yaml` output is unchanged
 
 ## [0.2.0] - 2026-11-20
 
