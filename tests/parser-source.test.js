@@ -176,6 +176,13 @@ describe('code that cannot be parsed', () => {
     );
   });
 
+  it('strips terminal control characters from the warning', async () => {
+    await parse('bad\u001b[31m.js', cutOff);
+    const [warning] = console.warn.mock.calls[0];
+    expect(warning).toContain('bad[31m.js');
+    expect(warning).not.toContain('\u001b');
+  });
+
   it('still finds JSDoc blocks by text', () => {
     expect(parseJSDoc(cutOff).map((doc) => doc.parsed.description)).toEqual([
       'Adds',

@@ -1,3 +1,4 @@
+import { stripControlChars } from '../utils.js';
 import { parseWithOxc } from './oxc.js';
 
 const FUNCTION_TYPES = ['FunctionExpression', 'ArrowFunctionExpression'];
@@ -13,7 +14,9 @@ function parseSource(sourceCode, filePath) {
     return parseWithOxc(sourceCode, filePath);
   } catch (err) {
     console.warn(
-      `Warning: Failed to parse ${filePath || 'source code'}: ${err.message}`,
+      stripControlChars(
+        `Warning: Failed to parse ${filePath || 'source code'}: ${err.message}`,
+      ),
     );
     return null;
   }
