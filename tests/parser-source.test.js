@@ -1,0 +1,203 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  extractFunctions,
+  matchJSDocToItems,
+  parseFile,
+  parseJSDoc,
+} from '../src/parser.js';
+
+const DOC = '/**\n * Adds\n * @param {number} a - A\n */\n';
+
+let tmpDir;
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'parser-source-'));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+function parse(fileName, content) {
+  const fullPath = path.join(tmpDir, fileName);
+  fs.writeFileSync(fullPath, content);
+  return parseFile(fullPath);
+}
+
+function documented(source) {
+  const items = extractFunctions(source);
+  const { jsdocMap, itemKey } = matchJSDocToItems(parseJSDoc(source), items);
+  return items.filter((item) => jsdocMap.has(itemKey(item))).map((i) => i.name);
+}
+
+describe('line numbers', () => {
+  it('counts CRLF line endings as one line break', () => {
+    const source = `${DOC}function first(a) {}\n\n${DOC}function second(a) {}`;
+    const items = extractFunctions(source.replace(/\n/g, '\r\n'));
+    expect(items.map((i) => [i.name, i.line])).toEqual([
+      ['first', 5],
+      ['second', 11],
+    ]);
+  });
+
+  it('counts a lone carriage return and Unicode line separators', () => {
+    const items = extractFunctions(
+      'var a;\rvar b;\u2028var c;\u2029function f() {}',
+    );
+    expect(items.map((i) => [i.name, i.line])).toEqual([['f', 4]]);
+  });
+
+  it('starts counting after a byte order mark', () => {
+    const items = extractFunctions('\uFEFFfunction f() {}');
+    expect(items.map((i) => [i.name, i.line])).toEqual([['f', 1]]);
+  });
+
+  it('counts a hashbang as the first line', () => {
+    const items = extractFunctions('#!/usr/bin/env node\nfunction f() {}');
+    expect(items.map((i) => [i.name, i.line])).toEqual([['f', 2]]);
+  });
+});
+
+describe('source text read from offsets', () => {
+  it('reads types and defaults after characters outside the basic plane', async () => {
+    const api = await parse(
+      'emoji.ts',
+      "const s = '😀😀 é 漢字';\nexport function f(a: Map<string, number> = new Map()): Promise<number> { return a; }",
+    );
+    expect(api.functions[0].paramDetails).toEqual([
+      {
+        name: 'a',
+        optional: true,
+        type: 'Map<string, number>',
+        defaultValue: 'new Map()',
+      },
+    ]);
+    expect(api.functions[0].returnType).toBe('Promise<number>');
+  });
+});
+
+describe('JSDoc matching without a token list', () => {
+  it('documents the item on the first code line after the comment', () => {
+    expect(documented(`${DOC}function f(a) {}`)).toEqual(['f']);
+  });
+
+  it('skips comments between the JSDoc block and the code', () => {
+    expect(
+      documented(`${DOC}// a note\n/* another */ function f(a) {}`),
+    ).toEqual(['f']);
+  });
+
+  it('does not document code past an intervening statement', () => {
+    expect(documented(`${DOC}const x = 1;\nfunction f(a) {}`)).toEqual([]);
+  });
+
+  it('leaves a comment at the end of the file unmatched', () => {
+    expect(documented(`function f(a) {}\n${DOC}`)).toEqual([]);
+  });
+
+  it('ignores JSDoc-shaped text inside strings and templates', () => {
+    const source = 'const t = `/** not doc */`;\nconst s = "/** nor this */";';
+    expect(parseJSDoc(source)).toEqual([]);
+  });
+});
+
+describe('language variant by extension', () => {
+  it('parses angle-bracket casts in .ts files', async () => {
+    const api = await parse(
+      'cast.ts',
+      'export function f(a: unknown) { return <number>a; }',
+    );
+    expect(api.functions.map((f) => f.name)).toEqual(['f']);
+  });
+
+  it('parses JSX in .js and .tsx files', async () => {
+    const js = await parse('c.js', 'export const C = () => <div />;');
+    const tsx = await parse(
+      'c.tsx',
+      'export const C = <T,>(a: T) => <p>{String(a)}</p>;',
+    );
+    expect(js.functions.map((f) => f.name)).toEqual(['C']);
+    expect(tsx.functions.map((f) => f.name)).toEqual(['C']);
+  });
+
+  it('parses TypeScript syntax in a .js file', async () => {
+    const api = await parse('typed.js', 'function f(a: number): number {}');
+    expect(api.functions[0].returnType).toBe('number');
+  });
+
+  it('parses declaration files', async () => {
+    const api = await parse(
+      'types.d.ts',
+      'export declare class C {\n  m(a: string): void;\n}',
+    );
+    expect(api.functions.map((f) => [f.className, f.name, f.line])).toEqual([
+      ['C', 'm', 2],
+    ]);
+  });
+
+  it('parses a cast in source given without a file name', () => {
+    const items = extractFunctions(
+      'function f(a: unknown) { return <number>a; }',
+    );
+    expect(items.map((i) => i.name)).toEqual(['f']);
+  });
+});
+
+describe('code the parser can recover from', () => {
+  it.each([
+    ['a return outside a function', 'return 1;\nfunction f() {}'],
+    ['a declaration with no value', 'const x: number;\nfunction f() {}'],
+    ['an optional parameter with a default', 'function f(a?: number = 1) {}'],
+    [
+      'sloppy-mode with and octal literals',
+      'with (o) { x = 010; }\nfunction f() {}',
+    ],
+    ['an HTML-style comment', '<!-- note\nfunction f() {}'],
+    ['a duplicate declaration', 'let a; let a;\nfunction f() {}'],
+  ])('still finds functions after %s', (_label, source) => {
+    expect(extractFunctions(source).map((i) => i.name)).toEqual(['f']);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('code that cannot be parsed', () => {
+  const cutOff = `${DOC}function f(a) { return a;\nfunction g( {`;
+
+  it('warns and yields no items', async () => {
+    const api = await parse('broken.js', cutOff);
+    expect(api.functions).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to parse'),
+    );
+  });
+
+  it('still finds JSDoc blocks by text', () => {
+    expect(parseJSDoc(cutOff).map((doc) => doc.parsed.description)).toEqual([
+      'Adds',
+    ]);
+  });
+});
+
+describe('item order', () => {
+  it('lists routes of chained calls in source order', () => {
+    const items = extractFunctions(
+      [
+        'const app = express();',
+        'app.register((instance) => {',
+        "  instance.get('/first', handler);",
+        '}).after(() => {',
+        "  app.get('/second', handler);",
+        '});',
+      ].join('\n'),
+    );
+    expect(items.filter((i) => i.type === 'route').map((i) => i.path)).toEqual([
+      '/first',
+      '/second',
+    ]);
+  });
+});
