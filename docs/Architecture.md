@@ -199,7 +199,12 @@ unparseable files.
 | `src/parser/items.js`             | Function, class and object-method collection; `collectItems` and `extractFunctions`                   |
 | `src/parser/scan.js`              | `scanDirectory` and `compileExcludeRegex`                                                             |
 | `src/analyzer.js`                 | Coverage rules (`checkDocumentation`) and `analyzeCoverage` report                                    |
-| `src/utils.js`                    | Default exclude pattern, HTML escaping, slugs/ids, param names, tag helpers, file labels, percentages |
+| `src/utils.js`                    | Re-exports everything in `src/utils/`; the rest of `src/` and the tests import from here              |
+| `src/utils/config.js`             | `DEFAULT_EXCLUDE_PATTERN` and `normalizeRouteServers`                                                 |
+| `src/utils/coverage.js`           | `calcPercentage`, the default threshold and `coverageLevel`                                           |
+| `src/utils/params.js`             | Parameter names, types and defaults read from AST nodes; `nodeText`                                   |
+| `src/utils/tags.js`               | JSDoc tag filters and the `describeParams`/`describeReturns`/`describeExtras` views; `inlineLinks`    |
+| `src/utils/text.js`               | HTML escaping, slugs/ids, control-character stripping, `curlCommand`, unique file labels              |
 | `src/formatters/registry.js`      | Format name → `{ generate, filename, type }` map, including aliases                                   |
 | `src/formatters/markdown.js`      | `API.md`; TOC anchors follow GitHub's heading slugs                                                   |
 | `src/formatters/html.js`          | Self-contained `index.html`; all source text escaped                                                  |
