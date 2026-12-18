@@ -259,6 +259,10 @@ describe('deeply nested source', () => {
     ['repeated unary operators', `x = ${'!'.repeat(100000)}c;`],
     ['repeated calls', `x = a${'()'.repeat(100000)};`],
     ['repeated new', `x = ${'new '.repeat(30000)}a;`],
+    [
+      'nested type arguments',
+      `type X = ${'A<'.repeat(6000)}B${'>'.repeat(6000)};`,
+    ],
   ])('skips %s with a warning instead of crashing', (_label, source) => {
     expect(extractFunctions(source + tail)).toEqual([]);
     expect(console.warn).toHaveBeenCalledWith(
@@ -302,6 +306,10 @@ describe('deeply nested source', () => {
       'const a = await new B()\n'.repeat(2000),
     ],
     ['600 separate if statements', 'if (a) b()\n'.repeat(600)],
+    [
+      '1,000 generic declarations',
+      'const m: Map<string, Array<number>> = f<T>()\n'.repeat(1000),
+    ],
   ])('still parses %s', (_label, source) => {
     expect(extractFunctions(source + tail).map((i) => i.name)).toEqual(['f']);
     expect(console.warn).not.toHaveBeenCalled();

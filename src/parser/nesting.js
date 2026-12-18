@@ -189,7 +189,7 @@ function nestingProblem(source) {
   let i = 0;
 
   const tooManyOperators = `an expression with more than ${MAX_OPERATOR_CHAIN} operators or calls`;
-  const tooManyNested = `more than ${MAX_NESTED_OPERATORS} nested conditionals, arrows or prefix keywords`;
+  const tooManyNested = `more than ${MAX_NESTED_OPERATORS} nested conditionals, arrows, type arguments or prefix keywords`;
   const open = () => {
     if (++chain[depth] > MAX_OPERATOR_CHAIN) return true;
     depth++;
@@ -281,6 +281,10 @@ function nestingProblem(source) {
       i++;
     } else if (ch === ',') {
       endExpression();
+      previous = ch;
+      i++;
+    } else if (ch === '<' && isWordChar(source[i - 1])) {
+      if (++nested[depth] > MAX_NESTED_OPERATORS) return tooManyNested;
       previous = ch;
       i++;
     } else if (isOperator(ch)) {
