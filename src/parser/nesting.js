@@ -140,7 +140,7 @@ function skipString(source, start) {
     const ch = source[i];
     if (ch === '\\') i += 2;
     else if (ch === quote) return i + 1;
-    else if (isLineBreak(ch)) return i;
+    else if (ch === '\n' || ch === '\r') return i;
     else i++;
   }
   return source.length;
